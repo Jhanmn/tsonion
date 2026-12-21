@@ -1,60 +1,53 @@
-﻿import * as ed from '@noble/ed25519'
-import { sha512 } from '@noble/hashes/sha2.js'
-import { sha3_256 } from '@noble/hashes/sha3.js'
+import { generateKeyPair, getPublicKey } from '../crypto/ed25519'
+import { assertBytes, concatBytes } from '../crypto/bytes'
+import { sha3_256 } from '../crypto/sha3'
 import { base32Encode } from '../Utils/base32'
 import { Result } from '../Utils/Result'
 
-export function generate(): Result {
+/** Version byte of v3 onion addresses. */
+export const ONION_VERSION = 0x03
+const CHECKSUM_PREFIX = new TextEncoder().encode('.onion checksum')
+
+/**
+ * Generate a random key pair and its onion address.
+ * @param secretKey optional 32-byte Ed25519 seed; random when omitted
+ */
+export function generate(secretKey?: Uint8Array): Result {
     //https://github.com/torproject/torspec/blob/12271f0e6db00dee9600425b2de063e02f19c1ee/rend-spec-v3.txt#L2136-L2158
-    const keyPair = createKeyPair()
-    const checkSum = createCheckSum(keyPair.publicKey)
-    const address = createOnionAddress(keyPair.publicKey, checkSum)
+    const keyPair =
+        secretKey === undefined
+            ? generateKeyPair()
+            : { secretKey, publicKey: getPublicKey(secretKey) }
+    const address = publicKeyToOnionAddress(keyPair.publicKey)
 
     return new Result(
-        keyPair.publicKey.toString(),
         keyPair.secretKey.toString(),
+        keyPair.publicKey.toString(),
         address
     )
 }
 
-function createOnionAddress(
-    publicKey: Uint8Array,
-    checkSum: Uint8Array
-): string {
-    // onion_address = base32(pubkey || checksum || version)
+/**
+ * onion_address = base32(pubkey || checksum[:2] || version), lowercase, without ".onion"
+ */
+export function publicKeyToOnionAddress(publicKey: Uint8Array): string {
+    assertBytes(publicKey, 'publicKey', 32)
+    const checkSum = onionChecksum(publicKey)
     const onionAddressBytes = concatBytes(
         publicKey,
-        checkSum.slice(0, 2),
-        new Uint8Array([0x03])
+        checkSum.subarray(0, 2),
+        new Uint8Array([ONION_VERSION])
     )
 
-    return base32Encode(onionAddressBytes).toLowerCase()
+    return base32Encode(onionAddressBytes, 'RFC4648', {
+        padding: false,
+    }).toLowerCase()
 }
 
-function createCheckSum(publicKey: Uint8Array): Uint8Array {
-    // checksum = H(".onion checksum" || pubkey || version)
-    const encoder = new TextEncoder()
-    const checksumBytes = concatBytes(
-        encoder.encode('.onion checksum'),
-        publicKey,
-        new Uint8Array([0x03])
-    )
-
-    return sha3_256(checksumBytes)
-}
-
-function concatBytes(...arrays: Uint8Array[]): Uint8Array {
-    const totalLength = arrays.reduce((sum, arr) => sum + arr.length, 0)
-    const result = new Uint8Array(totalLength)
-    let offset = 0
-    for (const arr of arrays) {
-        result.set(arr, offset)
-        offset += arr.length
-    }
-    return result
-}
-
-function createKeyPair(): { secretKey: Uint8Array; publicKey: Uint8Array } {
-    ed.hashes.sha512 = sha512
-    return ed.keygen()
+/** checksum = SHA3-256(".onion checksum" || pubkey || version) */
+export function onionChecksum(
+    publicKey: Uint8Array,
+    version: number = ONION_VERSION
+): Uint8Array {
+    return sha3_256(CHECKSUM_PREFIX, publicKey, new Uint8Array([version]))
 }

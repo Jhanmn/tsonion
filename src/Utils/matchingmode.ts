@@ -19,7 +19,8 @@ export enum matchingMode {
      *
      * [...]YOURPATTERN.onion
      *
-     * endsWith MUST end on 'q'
+     * every v3 address ends with 'd' (it encodes the version byte), so an
+     * endsWith pattern MUST end on 'd' or it will never match
      */
     endsWith,
 }
