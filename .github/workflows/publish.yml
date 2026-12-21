@@ -25,6 +25,7 @@ jobs:
                   cache: npm
 
             - run: npm ci
+            - run: npm test
             - run: npm run build
 
             - name: Check if version is already published

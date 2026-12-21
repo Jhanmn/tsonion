@@ -46,3 +46,6 @@ Thumbs.db
 *.pid
 *.seed
 *.pid.lock
+
+# Compiled tests
+/build-test
