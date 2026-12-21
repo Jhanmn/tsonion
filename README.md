@@ -17,6 +17,8 @@ Just pull from npm using:
 
 Native deno support might come in the future.
 
+**tsonion** has no runtime dependencies: SHA-512, SHA3-256 and Ed25519 are implemented in the package itself (`src/crypto`) and tested against the RFC 8032 / FIPS test vectors and Node's OpenSSL-backed `node:crypto`. Randomness comes from the platform CSPRNG (`globalThis.crypto.getRandomValues`, available in Node.js 19+, Deno, Bun and browsers).
+
 ## Usage
 
 To create a simple .onion address, just call the create method.
@@ -56,7 +58,8 @@ export enum matchingMode{
      *
      * [...]YOURPATTERN.onion
      *
-     * endsWith MUST end on 'q'
+     * every v3 address ends with 'd' (it encodes the version byte), so an
+     * endsWith pattern MUST end on 'd' or it will never match
      */
     endsWith,
 }
@@ -82,4 +85,12 @@ class Result {
 ## References
 
 Please visit the [torspec](https://github.com/torproject/torspec/blob/12271f0e6db00dee9600425b2de063e02f19c1ee/rend-spec-v3.txt#L2136-L2158) repository to learn how v3 .onion addresses are made.
-Please also have a look in this [repository](https://github.com/paulmillr/noble-ed25519) which provides the underlying ed25519 implementation.
+The cryptographic primitives follow [RFC 8032](https://www.rfc-editor.org/rfc/rfc8032) (Ed25519), [FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/upd1/final) (SHA-512) and [FIPS 202](https://csrc.nist.gov/pubs/fips/202/final) (SHA-3).
+
+## Development
+
+```sh
+npm install
+npm test       # compiles src + test and runs the node:test suite
+npm run build  # emits dist/
+```
